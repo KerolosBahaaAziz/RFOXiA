@@ -178,6 +178,49 @@ fun JoyStickScreen(
         priority = LocationRequest.PRIORITY_BALANCED_POWER_ACCURACY
     }
 
+    fun updateGnssMarker(location: GeoCoordinates) {
+        // Create a blue dot for GNSS location
+        val bitmap = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        // Draw outer white circle (border)
+        val borderPaint = Paint().apply {
+            style = Paint.Style.FILL
+            color = android.graphics.Color.WHITE
+            isAntiAlias = true
+        }
+        canvas.drawCircle(20f, 20f, 20f, borderPaint)
+
+        // Draw inner blue circle
+        val paint = Paint().apply {
+            style = Paint.Style.FILL
+            color = android.graphics.Color.RED
+            isAntiAlias = true
+        }
+        canvas.drawCircle(20f, 20f, 16f, paint)
+
+        // Draw center white dot
+        val centerPaint = Paint().apply {
+            style = Paint.Style.FILL
+            color = android.graphics.Color.WHITE
+            isAntiAlias = true
+        }
+        canvas.drawCircle(20f, 20f, 4f, centerPaint)
+
+        val mapImage = try {
+            MapImageFactory.fromBitmap(bitmap)
+        } catch (e: Exception) {
+            Log.e("JoyStickScreen", "Failed to create GNSS marker: ${e.message}", e)
+            null
+        }
+
+        if (mapImage != null) {
+            gnssLocationMarker?.let { mapView?.mapScene?.removeMapMarker(it) }
+            gnssLocationMarker = MapMarker(location, mapImage).apply {
+                mapView?.mapScene?.addMapMarker(this)
+            }
+        }
+    }
 
 
     DisposableEffect(Unit) {
@@ -226,7 +269,15 @@ fun JoyStickScreen(
                      val defaultCoordinates = GeoCoordinates(40.7128, -74.0060)
 
                     val zoomedOutDistance = MapMeasure(MapMeasure.Kind.DISTANCE, 9000000.0)
+
                     camera.lookAt(defaultCoordinates, zoomedOutDistance)
+
+//                    //testlocation marker
+//                    val testLocation1 = GeoCoordinates(41.7128, -74.0060)
+//                    updateGnssMarker(testLocation1)
+//                    mapView?.camera?.lookAt(testLocation1, zoomedOutDistance)
+
+
 
                     Log.i("JoyStickScreen", "Map loaded with default location: London")
                     isMapLoaded = true
@@ -254,49 +305,6 @@ fun JoyStickScreen(
         }
     }
 
-    fun updateGnssMarker(location: GeoCoordinates) {
-        // Create a blue dot for GNSS location
-        val bitmap = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-
-        // Draw outer white circle (border)
-        val borderPaint = Paint().apply {
-            style = Paint.Style.FILL
-            color = android.graphics.Color.WHITE
-            isAntiAlias = true
-        }
-        canvas.drawCircle(20f, 20f, 20f, borderPaint)
-
-        // Draw inner blue circle
-        val paint = Paint().apply {
-            style = Paint.Style.FILL
-            color = android.graphics.Color.BLUE
-            isAntiAlias = true
-        }
-        canvas.drawCircle(20f, 20f, 16f, paint)
-
-        // Draw center white dot
-        val centerPaint = Paint().apply {
-            style = Paint.Style.FILL
-            color = android.graphics.Color.WHITE
-            isAntiAlias = true
-        }
-        canvas.drawCircle(20f, 20f, 4f, centerPaint)
-
-        val mapImage = try {
-            MapImageFactory.fromBitmap(bitmap)
-        } catch (e: Exception) {
-            Log.e("JoyStickScreen", "Failed to create GNSS marker: ${e.message}", e)
-            null
-        }
-
-        if (mapImage != null) {
-            gnssLocationMarker?.let { mapView?.mapScene?.removeMapMarker(it) }
-            gnssLocationMarker = MapMarker(location, mapImage).apply {
-                mapView?.mapScene?.addMapMarker(this)
-            }
-        }
-    }
 
 
     // Handle GNSS location updates
@@ -324,7 +332,7 @@ fun JoyStickScreen(
 
                 // Zoom out to show larger area
                 val zoomOutLocation = lastKnownGnssLocation ?: GeoCoordinates(30.0444, 31.2357)
-                val zoomedOutDistance = MapMeasure(MapMeasure.Kind.DISTANCE, 900000.0) // 50km view
+                val zoomedOutDistance = MapMeasure(MapMeasure.Kind.DISTANCE, 50000.0) // 50km view
                 mapView?.camera?.lookAt(zoomOutLocation, zoomedOutDistance)
 
                 Log.i("JoyStickScreen", "No GNSS signal - showing zoomed out view")

@@ -504,10 +504,8 @@ fun JoyStickScreen(
                         contentDescription = "Down",
                         onCircleButtonClick = { viewModel.sendDirectionCommand("DOWN") }
                     )
-
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(20.dp) )
                     BluetoothReaders(gnssAmplitude, "M", Modifier.weight(1f)) // Add GNSS amplitude
-
                 }
 
                 // PlayStation Buttons - Right Side
@@ -616,7 +614,7 @@ fun JoyStickScreen(
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(16.dp)
+                        .padding(24.dp)
                         .size(50.dp)
                 ) {
                     FloatingButton(

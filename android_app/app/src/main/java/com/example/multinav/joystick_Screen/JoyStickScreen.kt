@@ -376,7 +376,6 @@ fun JoyStickScreen(
                     BluetoothReaders(humidity, "%", Modifier.weight(1f))
                     BluetoothReaders(pressure, "hPa", Modifier.weight(1f))
                     BluetoothReaders(airQuality, "", Modifier.weight(1f))
-                    BluetoothReaders(gnssAmplitude, "dB", Modifier.weight(1f)) // Add GNSS amplitude
 
                 }
                 Spacer(Modifier.height(20.dp))
@@ -444,6 +443,8 @@ fun JoyStickScreen(
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Spacer(Modifier.height(60.dp))
+
                     CircleIconButton(
                         icon = {
                             Icon(
@@ -495,6 +496,9 @@ fun JoyStickScreen(
                         contentDescription = "Down",
                         onCircleButtonClick = { viewModel.sendDirectionCommand("DOWN") }
                     )
+
+                    BluetoothReaders(gnssAmplitude, "M", Modifier.weight(1f)) // Add GNSS amplitude
+
                 }
 
                 // PlayStation Buttons - Right Side

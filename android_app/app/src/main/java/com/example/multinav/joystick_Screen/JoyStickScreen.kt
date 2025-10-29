@@ -505,6 +505,7 @@ fun JoyStickScreen(
                         onCircleButtonClick = { viewModel.sendDirectionCommand("DOWN") }
                     )
 
+                    Spacer(Modifier.height(16.dp))
                     BluetoothReaders(gnssAmplitude, "M", Modifier.weight(1f)) // Add GNSS amplitude
 
                 }

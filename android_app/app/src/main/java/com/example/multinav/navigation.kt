@@ -56,6 +56,7 @@ import com.example.multinav.model.AudioRecorder
 import com.example.multinav.settings.SettingsViewModel
 import com.example.multinav.settings.SettingsViewModelFactory
 import com.example.multinav.sign_up.SignUpScreen
+import com.example.multinav.splash_screen.IntroScreen
 import com.example.multinav.splash_screen.SplashScreen
 import com.example.multinav.task_actions.TaskActionsScreen
 import com.example.multinav.tasks_list.TaskSListScreen
@@ -71,6 +72,9 @@ sealed class Screen(
     val icon: Int? = null
 ) {
     data object Splash : Screen("splash")
+
+    data object Intro : Screen("intro")
+
     data object DeviceList : Screen("deviceList", label = "Chat", icon = R.drawable.ic_phone)
     data object Chat : Screen("chat/{deviceAddress}") {
         fun createRoute(deviceAddress: String) = "chat/$deviceAddress"
@@ -277,26 +281,34 @@ fun Navigation(
         ) {
             composable(Screen.Splash.route) {
                 SplashScreen()
-
                 LaunchedEffect(Unit) {
                     delay(2000L) // Splash duration
 
-                    // Determine next route based on auth state
-                    val nextRoute = if (auth.currentUser?.isEmailVerified == true) {
-                        Screen.DeviceList.route
-                    } else {
-                        Screen.Login.route
-                    }
-
-                    // Navigate away from splash
-                    navController.navigate(nextRoute) {
+                    // Navigate to Intro instead of Login/DeviceList
+                    navController.navigate(Screen.Intro.route) {
                         popUpTo(Screen.Splash.route) { inclusive = true }
                         launchSingleTop = true
                     }
-
-                    // AFTER navigation, trigger permission check
-                    onSplashComplete()
                 }
+            }
+
+            // ADD THIS: Intro Screen
+            composable(Screen.Intro.route) {
+                IntroScreen(
+                    onSkip = {
+                        // Determine where to go after skip
+                        val nextRoute = if (auth.currentUser?.isEmailVerified == true) {
+                            Screen.DeviceList.route
+                        } else {
+                            Screen.Login.route
+                        }
+
+                        navController.navigate(nextRoute) {
+                            popUpTo(Screen.Intro.route) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                )
             }
             composable(Screen.Login.route) {
                 LoginScreen(

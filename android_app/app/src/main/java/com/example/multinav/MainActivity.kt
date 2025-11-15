@@ -15,11 +15,9 @@ import android.util.Log
 import android.content.pm.PackageManager
 import androidx.compose.runtime.*
 import androidx.compose.material3.*
-import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import com.example.multinav.bluetooth.BluetoothViewModel
 import com.example.multinav.bluetooth.BluetoothViewModelFactory
-import com.example.multinav.chat.ChatScreen
 import com.example.multinav.chat.ChatViewModel
 import com.example.multinav.chat.ChatViewModelFactory
 import com.example.multinav.model.AudioRecorder
@@ -54,7 +52,6 @@ class MainActivity : ComponentActivity() {
     private var showPermissionDialog by mutableStateOf(false)
     private var showDeniedDialog by mutableStateOf(false)
     private var permissionsChecked by mutableStateOf(false)
-    private var permissionsHandled by mutableStateOf(false)
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -67,7 +64,6 @@ class MainActivity : ComponentActivity() {
             // Show denied dialog
             showDeniedDialog = true
         }
-        permissionsHandled = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,23 +78,11 @@ class MainActivity : ComponentActivity() {
 
         initializeHereSDK()
 
-        val startDestination = if (auth.currentUser != null && auth.currentUser!!.isEmailVerified) {
-            Screen.DeviceList.route
-        } else {
-            Screen.Login.route
-        }
+        val startDestination = Screen.Splash.route
 
         setContent {
             MultiNavTheme {
-                // Check permissions on first composition
-                LaunchedEffect(Unit) {
-                    if (!permissionsChecked) {
-                        permissionsChecked = true
-                        checkPermissions()
-                    }
-                }
-
-                // Show permission dialog if needed
+                // Show permission dialogs when needed
                 if (showPermissionDialog) {
                     PermissionExplanationDialog(
                         onGrantClick = {
@@ -107,12 +91,10 @@ class MainActivity : ComponentActivity() {
                         },
                         onContinueClick = {
                             showPermissionDialog = false
-                            permissionsHandled = true
                         }
                     )
                 }
 
-                // Show denied dialog if needed
                 if (showDeniedDialog) {
                     PermissionDeniedDialog(
                         onRetryClick = {
@@ -125,15 +107,20 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                // Show navigation when permissions check is complete
-                if (permissionsHandled) {
-                    Navigation(
-                        bluetoothViewModel = bluetoothViewModel,
-                        database = database,
-                        auth = auth,
-                        startDestination = startDestination
-                    )
-                }
+                // Show navigation immediately - no conditions
+                Navigation(
+                    bluetoothViewModel = bluetoothViewModel,
+                    database = database,
+                    auth = auth,
+                    startDestination = startDestination,
+                    onSplashComplete = {
+                        // Trigger permission check after splash completes
+                        if (!permissionsChecked) {
+                            permissionsChecked = true
+                            checkPermissions()
+                        }
+                    }
+                )
             }
         }
     }
@@ -160,7 +147,11 @@ class MainActivity : ComponentActivity() {
                     Text("Grant Permissions")
                 }
             },
-           
+            dismissButton = {
+                TextButton(onClick = onContinueClick) {
+                    Text("Continue Without")
+                }
+            }
         )
     }
 
@@ -195,17 +186,16 @@ class MainActivity : ComponentActivity() {
     private fun checkPermissions() {
         val permissions = getRequiredPermissions()
 
-        // Check if all permissions are already granted
         val allGranted = permissions.all {
             ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
         }
 
         if (allGranted) {
-            // All permissions already granted
-            permissionsHandled = true
+            // Permissions already granted, just start scanning
             bluetoothViewModel.startInitialBleScan()
+            Log.i("TAG", "All permissions already granted")
         } else {
-            // Show permission explanation dialog
+            // Show permission dialog
             showPermissionDialog = true
         }
     }

@@ -2,6 +2,7 @@ package com.example.multinav
 
 import ActionsAndDelaysScreen
 import ActionsAndDelaysViewModel
+import android.util.Log
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
@@ -97,7 +98,9 @@ fun Navigation(
     bluetoothViewModel: BluetoothViewModel,
     startDestination: String = Screen.Splash.route,
     auth: FirebaseAuth, // Added
-    database: FirebaseDatabase // Added
+    database: FirebaseDatabase ,// Added
+    onSplashComplete: () -> Unit = {} // Add this parameter
+
 ) {
     val context = LocalContext.current
     val navController = rememberNavController()
@@ -274,17 +277,25 @@ fun Navigation(
         ) {
             composable(Screen.Splash.route) {
                 SplashScreen()
+
                 LaunchedEffect(Unit) {
-                    delay(2000L) // Delay for 2 seconds
+                    delay(2000L) // Splash duration
+
+                    // Determine next route based on auth state
                     val nextRoute = if (auth.currentUser?.isEmailVerified == true) {
                         Screen.DeviceList.route
                     } else {
                         Screen.Login.route
                     }
+
+                    // Navigate away from splash
                     navController.navigate(nextRoute) {
                         popUpTo(Screen.Splash.route) { inclusive = true }
-                        launchSingleTop = true // Add this
+                        launchSingleTop = true
                     }
+
+                    // AFTER navigation, trigger permission check
+                    onSplashComplete()
                 }
             }
             composable(Screen.Login.route) {

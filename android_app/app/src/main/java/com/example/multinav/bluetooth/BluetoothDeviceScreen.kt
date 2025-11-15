@@ -151,6 +151,7 @@ fun BluetoothDeviceScreen(
                 ) {
                     if (!state.isBluetoothEnabled) {
                         Card(
+                            onClick = { bluetoothViewModel.openBluetoothSettings() },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 8.dp),
@@ -158,11 +159,19 @@ fun BluetoothDeviceScreen(
                                 containerColor = MaterialTheme.colorScheme.errorContainer
                             )
                         ) {
-                            Text(
-                                text = "Bluetooth is disabled. Please enable it to scan for devices.",
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.padding(16.dp)
-                            )
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = "Bluetooth is disabled",
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Tap here to enable Bluetooth in settings",
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
                         }
                     }
 
@@ -193,7 +202,7 @@ fun BluetoothDeviceScreen(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !state.isScanning && state.isBluetoothEnabled,
+                        enabled = !state.isScanning, //&& state.isBluetoothEnabled,
                         gradientColors = AppTheme.gradientColors
                     )
                     Spacer(modifier = Modifier.height(16.dp))

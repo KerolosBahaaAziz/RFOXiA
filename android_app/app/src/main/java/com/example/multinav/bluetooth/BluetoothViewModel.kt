@@ -1,25 +1,25 @@
 package com.example.multinav.bluetooth
 
-    import android.annotation.SuppressLint
-    import android.util.Log
-    import androidx.lifecycle.ViewModel
-    import androidx.lifecycle.ViewModelProvider
-    import androidx.lifecycle.viewModelScope
-    import com.example.multinav.model.bluetooth_service.BluetoothDeviceData
-    import com.example.multinav.model.bluetooth_service.BluetoothService
-    import com.example.multinav.model.bluetooth_service.BluetoothUiState
-    import kotlinx.coroutines.Job
-    import kotlinx.coroutines.TimeoutCancellationException
-    import kotlinx.coroutines.delay
-    import kotlinx.coroutines.flow.MutableStateFlow
-    import kotlinx.coroutines.flow.StateFlow
-    import kotlinx.coroutines.flow.collectLatest
-    import kotlinx.coroutines.flow.takeWhile
-    import kotlinx.coroutines.flow.update
-    import kotlinx.coroutines.isActive
-    import kotlinx.coroutines.launch
-    import kotlinx.coroutines.withTimeout
-    import kotlin.coroutines.cancellation.CancellationException
+import android.annotation.SuppressLint
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.multinav.model.bluetooth_service.BluetoothDeviceData
+import com.example.multinav.model.bluetooth_service.BluetoothService
+import com.example.multinav.model.bluetooth_service.BluetoothUiState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlin.coroutines.cancellation.CancellationException
 
 class BluetoothViewModel(
     val bluetoothService: BluetoothService
@@ -36,7 +36,25 @@ class BluetoothViewModel(
     private val _showBottomSheet = MutableStateFlow(false)
     val showBottomSheet: StateFlow<Boolean> = _showBottomSheet
 
+    // Track if monitoring has been initialized
+    private var isMonitoringInitialized = false
+
     init {
+        // Check initial Bluetooth state immediately (doesn't require permissions)
+        viewModelScope.launch {
+            val isEnabled = bluetoothService.isBluetoothEnabled()
+            _uiState.update { it.copy(isBluetoothEnabled = isEnabled) }
+            Log.d("BluetoothViewModel", "Initial Bluetooth state: $isEnabled")
+        }
+    }
+
+    // Initialize flow monitoring (call this before first Bluetooth operation)
+    private fun initializeMonitoring() {
+        if (isMonitoringInitialized) return
+        isMonitoringInitialized = true
+
+        Log.d("BluetoothViewModel", "Initializing Bluetooth monitoring")
+
         // Monitor Bluetooth state
         viewModelScope.launch {
             bluetoothService.bluetoothState.collectLatest { isEnabled ->
@@ -44,7 +62,6 @@ class BluetoothViewModel(
                 _uiState.update { it.copy(isBluetoothEnabled = isEnabled) }
                 if (!isEnabled) {
                     _uiState.update { it.copy(errorMessage = "Bluetooth is disabled") }
-                    bluetoothService.enableBluetooth()
                 }
             }
         }
@@ -134,6 +151,24 @@ class BluetoothViewModel(
     }
 
     fun startInitialBleScan() {
+        // Initialize monitoring on first scan
+        initializeMonitoring()
+
+        // Check if Bluetooth is enabled first
+        val isEnabled = bluetoothService.isBluetoothEnabled()
+        if (!isEnabled) {
+            Log.w("BluetoothViewModel", "Bluetooth is not enabled")
+            _uiState.update {
+                it.copy(
+                    errorMessage = "Bluetooth is disabled. Please enable Bluetooth to scan.",
+                    isScanning = false
+                )
+            }
+            // Optionally, try to enable Bluetooth
+            bluetoothService.enableBluetooth()
+            return
+        }
+
         Log.d("BluetoothViewModel", "Starting initial BLE scan")
         _uiState.update {
             it.copy(
@@ -182,7 +217,7 @@ class BluetoothViewModel(
             }
         }
     }
-
+    // Rest of your functions remain the same...
     fun showDeviceBottomSheet() {
         Log.d("BluetoothViewModel", "Showing bottom sheet")
         _showBottomSheet.value = true
@@ -193,6 +228,8 @@ class BluetoothViewModel(
     }
 
     fun requestBleModuleScan() {
+        initializeMonitoring()
+
         Log.d("BLE", "Requesting BLE module scan bottom sheet")
 
         _uiState.update {
@@ -221,14 +258,12 @@ class BluetoothViewModel(
                     return@launch
                 }
 
-                // Wait for scan to complete with timeout
                 withTimeout(35000) {
                     bluetoothService.isScanningState
                         .takeWhile { isScanning -> isScanning }
                         .collect { /* just wait */ }
                 }
 
-                // Scan completed
                 _uiState.update {
                     it.copy(
                         isBleModuleScanning = false,
@@ -263,6 +298,8 @@ class BluetoothViewModel(
         index: Int,
         onNavigate: (String) -> Unit
     ) {
+        initializeMonitoring()
+
         viewModelScope.launch {
             try {
                 val devices = _uiState.value.scannedDevicesFromBle
@@ -325,6 +362,8 @@ class BluetoothViewModel(
     }
 
     fun connectToDevice(address: String, onNavigate: () -> Unit) {
+        initializeMonitoring()
+
         viewModelScope.launch {
             try {
                 _uiState.update { it.copy(isConnecting = true, errorMessage = null) }
@@ -334,8 +373,6 @@ class BluetoothViewModel(
 
                     if (success) {
                         _uiState.update { it.copy(isConnecting = false) }
-
-                        // Request scan and show bottom sheet
                         requestBleModuleScan()
                         showDeviceBottomSheet()
                     } else {

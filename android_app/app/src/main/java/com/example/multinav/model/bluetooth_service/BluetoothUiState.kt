@@ -8,7 +8,7 @@ data class BluetoothUiState(
     val isConnecting: Boolean = false,
     val errorMessage: String? = null,
     val messages: List<BluetoothMessage> = emptyList(),
-    val isBluetoothEnabled: Boolean = false,
+    val isBluetoothEnabled: Boolean = true,
     val isScanning: Boolean = false,
     val isBleModuleScanning: Boolean = false, // Add this field
     val statusMessage: String? = null,  // Add status message for feedback

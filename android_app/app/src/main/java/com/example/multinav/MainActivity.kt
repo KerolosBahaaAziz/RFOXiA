@@ -14,7 +14,6 @@ import android.os.Build
 import android.util.Log
 import android.content.pm.PackageManager
 import androidx.compose.runtime.*
-import androidx.compose.material3.*
 import androidx.core.content.ContextCompat
 import com.example.multinav.bluetooth.BluetoothViewModel
 import com.example.multinav.bluetooth.BluetoothViewModelFactory
@@ -40,7 +39,6 @@ class MainActivity : ComponentActivity() {
 
     private val audioRecorder by lazy { AudioRecorder(this) }
 
-    // Initialize ChatViewModel with AudioRecorder
     private val chatViewModel by viewModels<ChatViewModel> {
         ChatViewModelFactory(
             deviceAddress = null.toString(),
@@ -49,30 +47,27 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private var showPermissionDialog by mutableStateOf(false)
-    private var showDeniedDialog by mutableStateOf(false)
-    private var permissionsChecked by mutableStateOf(false)
+    private var permissionsRequested by mutableStateOf(false)
 
+    // Permission launcher
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
         val allGranted = permissions.values.all { it }
         if (allGranted) {
-            bluetoothViewModel.startInitialBleScan()
             Log.i("TAG", "All permissions granted")
+            // Permissions granted - user can now scan
         } else {
-            // Show denied dialog
-            showDeniedDialog = true
+            Log.w("TAG", "Some permissions were denied")
+            // Show a message to user that Bluetooth won't work without permissions
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Handle PayPal return on initial launch
         handlePayPalReturn(intent)
 
-        // Initialize Firebase and HERE SDK early
         val auth = FirebaseAuth.getInstance()
         val database = FirebaseDatabase.getInstance()
 
@@ -82,42 +77,16 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MultiNavTheme {
-                // Show permission dialogs when needed
-                if (showPermissionDialog) {
-                    PermissionExplanationDialog(
-                        onGrantClick = {
-                            showPermissionDialog = false
-                            requestPermissions()
-                        },
-                        onContinueClick = {
-                            showPermissionDialog = false
-                        }
-                    )
-                }
-
-                if (showDeniedDialog) {
-                    PermissionDeniedDialog(
-                        onRetryClick = {
-                            showDeniedDialog = false
-                            showPermissionDialog = true
-                        },
-                        onContinueClick = {
-                            showDeniedDialog = false
-                        }
-                    )
-                }
-
-                // Show navigation immediately - no conditions
                 Navigation(
                     bluetoothViewModel = bluetoothViewModel,
                     database = database,
                     auth = auth,
                     startDestination = startDestination,
                     onSplashComplete = {
-                        // Trigger permission check after splash completes
-                        if (!permissionsChecked) {
-                            permissionsChecked = true
-                            checkPermissions()
+                        // Request permissions after splash (only once)
+                        if (!permissionsRequested) {
+                            permissionsRequested = true
+                            checkAndRequestPermissions()
                         }
                     }
                 )
@@ -125,78 +94,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Composable
-    fun PermissionExplanationDialog(
-        onGrantClick: () -> Unit,
-        onContinueClick: () -> Unit
-    ) {
-        AlertDialog(
-            onDismissRequest = { },
-            title = { Text("Permissions Needed") },
-            text = {
-                Text(
-                    "This app works best with the following permissions:\n\n" +
-                            "• Bluetooth: To connect and communicate with Bluetooth devices\n" +
-                            "• Location: Required for Bluetooth scanning on Android\n" +
-                            "• Microphone: To record audio for voice messages\n\n" +
-                            "You can grant these permissions now or continue without them (some features may be limited)."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = onGrantClick) {
-                    Text("Grant Permissions")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onContinueClick) {
-                    Text("Continue Without")
-                }
-            }
-        )
-    }
-
-    @Composable
-    fun PermissionDeniedDialog(
-        onRetryClick: () -> Unit,
-        onContinueClick: () -> Unit
-    ) {
-        AlertDialog(
-            onDismissRequest = { },
-            title = { Text("Permissions Not Granted") },
-            text = {
-                Text(
-                    "Some permissions were denied. " +
-                            "Bluetooth features will not be available without these permissions. " +
-                            "You can try again or continue with limited functionality."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = onRetryClick) {
-                    Text("Try Again")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onContinueClick) {
-                    Text("Continue Anyway")
-                }
-            }
-        )
-    }
-
-    private fun checkPermissions() {
+    private fun checkAndRequestPermissions() {
         val permissions = getRequiredPermissions()
 
+        // Check if all permissions are already granted
         val allGranted = permissions.all {
             ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
         }
 
         if (allGranted) {
-            // Permissions already granted, just start scanning
-            bluetoothViewModel.startInitialBleScan()
             Log.i("TAG", "All permissions already granted")
         } else {
-            // Show permission dialog
-            showPermissionDialog = true
+            // Request permissions
+            Log.i("TAG", "Requesting permissions")
+            permissionLauncher.launch(permissions.toTypedArray())
         }
     }
 
@@ -228,11 +139,6 @@ class MainActivity : ComponentActivity() {
         return permissions
     }
 
-    private fun requestPermissions() {
-        val permissions = getRequiredPermissions()
-        permissionLauncher.launch(permissions.toTypedArray())
-    }
-
     private fun initializeHereSDK() {
         val accessKeyId = getString(R.string.here_access_key_id)
         val accessKeySecret = getString(R.string.here_access_key_secret)
@@ -243,13 +149,8 @@ class MainActivity : ComponentActivity() {
 
         try {
             val sdkEngine = SDKNativeEngine.makeSharedInstance(this, sdkOptions)
-
-            // Set primary language to English 
             MapView.setPrimaryLanguage(com.here.sdk.core.LanguageCode.EN_US)
-
-            // Optionally set secondary language to null or another English variant
             MapView.setSecondaryLanguage(null)
-
             Log.i("MainActivity", "HERE SDK initialized successfully with English language")
         } catch (e: InstantiationErrorException) {
             Log.e("MainActivity", "Failed to initialize HERE SDK: ${e.message}")
@@ -258,18 +159,14 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun attachBaseContext(newBase: android.content.Context) {
-        // Force English locale for the entire app
         val locale = java.util.Locale.ENGLISH
         java.util.Locale.setDefault(locale)
-
         val config = android.content.res.Configuration(newBase.resources.configuration)
         config.setLocale(locale)
-
         val context = newBase.createConfigurationContext(config)
         super.attachBaseContext(context)
     }
 
-    // Handle new intents when app is already running
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent?.let {
@@ -278,7 +175,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // Handle PayPal return deep links
     private fun handlePayPalReturn(intent: Intent) {
         val data = intent.data
         Log.d("PayPal", "Received intent with data: $data")

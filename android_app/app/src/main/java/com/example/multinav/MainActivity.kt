@@ -2,19 +2,24 @@
 
 package com.example.multinav
 
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import com.example.multinav.ui.theme.MultiNavTheme
-import android.Manifest
-import android.os.Build
-import android.util.Log
-import android.content.pm.PackageManager
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import com.example.multinav.bluetooth.BluetoothViewModel
 import com.example.multinav.bluetooth.BluetoothViewModelFactory
 import com.example.multinav.chat.ChatViewModel
@@ -22,6 +27,7 @@ import com.example.multinav.chat.ChatViewModelFactory
 import com.example.multinav.model.AudioRecorder
 import com.example.multinav.model.bluetooth_service.BluetoothService
 import com.example.multinav.model.paypal.PayPalPaymentManager
+import com.example.multinav.ui.theme.MultiNavTheme
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 import com.here.sdk.core.engine.AuthenticationMode
@@ -29,6 +35,7 @@ import com.here.sdk.core.engine.SDKNativeEngine
 import com.here.sdk.core.engine.SDKOptions
 import com.here.sdk.core.errors.InstantiationErrorException
 import com.here.sdk.mapview.MapView
+import android.Manifest
 
 class MainActivity : ComponentActivity() {
     private val bluetoothService by lazy { BluetoothService(this) }
@@ -47,24 +54,49 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private var permissionsRequested by mutableStateOf(false)
+    private var showSettingsDialog by mutableStateOf(false)
+
+    private val prefs by lazy {
+        getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+    }
 
     // Permission launcher
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
         val allGranted = permissions.values.all { it }
+
+        prefs.edit().putBoolean("permissions_requested", true).apply()
+
         if (allGranted) {
-            Log.i("TAG", "All permissions granted")
-            // Permissions granted - user can now scan
+            Log.i("Permissions", "✅ All permissions granted")
+            prefs.edit().putBoolean("all_permissions_granted", true).apply()
         } else {
-            Log.w("TAG", "Some permissions were denied")
-            // Show a message to user that Bluetooth won't work without permissions
+            Log.w("Permissions", "⚠️ Some permissions were denied")
+            prefs.edit().putBoolean("all_permissions_granted", false).apply()
+
+            val shouldShowRationale = permissions.keys.any { permission ->
+                shouldShowRequestPermissionRationale(permission)
+            }
+
+            if (!shouldShowRationale) {
+                showSettingsDialog = true
+            }
         }
+    }
+
+    // Settings launcher
+    private val settingsLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        checkAndRequestPermissions()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // ✅ REQUEST PERMISSIONS IMMEDIATELY - BEFORE ANYTHING ELSE
+        checkAndRequestPermissionsImmediately()
 
         handlePayPalReturn(intent)
 
@@ -77,38 +109,158 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MultiNavTheme {
+                if (showSettingsDialog) {
+                    PermissionSettingsDialog(
+                        onDismiss = { showSettingsDialog = false },
+                        onOpenSettings = {
+                            showSettingsDialog = false
+                            openAppSettings()
+                        }
+                    )
+                }
+
                 Navigation(
                     bluetoothViewModel = bluetoothViewModel,
                     database = database,
                     auth = auth,
                     startDestination = startDestination,
                     onSplashComplete = {
-                        // Request permissions after splash (only once)
-                        if (!permissionsRequested) {
-                            permissionsRequested = true
-                            checkAndRequestPermissions()
-                        }
+                        // Splash complete - permissions already requested
+                        Log.i("Splash", "Splash complete")
                     }
                 )
             }
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+
+        // Check if permissions were revoked
+        val currentlyGranted = areAllPermissionsGranted()
+        val previouslyGranted = prefs.getBoolean("all_permissions_granted", false)
+
+        if (previouslyGranted && !currentlyGranted) {
+            Log.w("Permissions", "⚠️ Permissions were revoked")
+            checkAndRequestPermissions()
+        }
+    }
+
+    /**
+     * Request permissions IMMEDIATELY on app start
+     * This runs in onCreate() before UI is shown
+     */
+    private fun checkAndRequestPermissionsImmediately() {
+        val permissions = getRequiredPermissions()
+        val allGranted = areAllPermissionsGranted()
+
+        val firstTimeRequest = !prefs.getBoolean("permissions_requested", false)
+
+        when {
+            allGranted -> {
+                Log.i("Permissions", "✅ All permissions already granted")
+                prefs.edit().putBoolean("all_permissions_granted", true).apply()
+                prefs.edit().putBoolean("permissions_requested", true).apply()
+            }
+            firstTimeRequest -> {
+                Log.i("Permissions", "📱 IMMEDIATE REQUEST - First time")
+                // Request permissions immediately
+                permissionLauncher.launch(permissions.toTypedArray())
+            }
+            else -> {
+                Log.i("Permissions", "🔄 IMMEDIATE REQUEST - Re-request")
+                val shouldShowRationale = permissions.any { permission ->
+                    shouldShowRequestPermissionRationale(permission)
+                }
+
+                if (shouldShowRationale) {
+                    permissionLauncher.launch(permissions.toTypedArray())
+                } else {
+                    Log.w("Permissions", "⚙️ User denied permanently - will show dialog")
+                    // Will show dialog in UI
+                    showSettingsDialog = true
+                }
+            }
+        }
+    }
+
     private fun checkAndRequestPermissions() {
         val permissions = getRequiredPermissions()
+        val allGranted = areAllPermissionsGranted()
 
-        // Check if all permissions are already granted
-        val allGranted = permissions.all {
-            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
-        }
+        when {
+            allGranted -> {
+                Log.i("Permissions", "✅ All permissions already granted")
+                prefs.edit().putBoolean("all_permissions_granted", true).apply()
+            }
+            else -> {
+                val shouldShowRationale = permissions.any { permission ->
+                    shouldShowRequestPermissionRationale(permission)
+                }
 
-        if (allGranted) {
-            Log.i("TAG", "All permissions already granted")
-        } else {
-            // Request permissions
-            Log.i("TAG", "Requesting permissions")
-            permissionLauncher.launch(permissions.toTypedArray())
+                if (shouldShowRationale) {
+                    Log.i("Permissions", "🔄 Re-requesting permissions")
+                    permissionLauncher.launch(permissions.toTypedArray())
+                } else {
+                    Log.w("Permissions", "⚙️ Need to open settings")
+                    showSettingsDialog = true
+                }
+            }
         }
+    }
+
+    private fun areAllPermissionsGranted(): Boolean {
+        return getRequiredPermissions().all { permission ->
+            ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private fun openAppSettings() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = android.net.Uri.fromParts("package", packageName, null)
+        }
+        settingsLauncher.launch(intent)
+    }
+
+    fun isLocationEnabled(): Boolean {
+        val locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        return LocationManagerCompat.isLocationEnabled(locationManager)
+    }
+
+    fun openLocationSettings() {
+        val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+        startActivity(intent)
+    }
+
+    @Composable
+    private fun PermissionSettingsDialog(
+        onDismiss: () -> Unit,
+        onOpenSettings: () -> Unit
+    ) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Permissions Required") },
+            text = {
+                Text(
+                    "This app needs permissions to function:\n\n" +
+                            "• Location - For Bluetooth scanning\n" +
+                            "• Bluetooth - To connect to devices\n" +
+                            "• Microphone - For voice messages\n\n" +
+                            "Please enable them in Settings:\n" +
+                            "Settings → Apps → MultiNav → Permissions"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onOpenSettings) {
+                    Text("Open Settings")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text("Later")
+                }
+            }
+        )
     }
 
     private fun getRequiredPermissions(): List<String> {
@@ -151,7 +303,7 @@ class MainActivity : ComponentActivity() {
             val sdkEngine = SDKNativeEngine.makeSharedInstance(this, sdkOptions)
             MapView.setPrimaryLanguage(com.here.sdk.core.LanguageCode.EN_US)
             MapView.setSecondaryLanguage(null)
-            Log.i("MainActivity", "HERE SDK initialized successfully with English language")
+            Log.i("MainActivity", "HERE SDK initialized successfully")
         } catch (e: InstantiationErrorException) {
             Log.e("MainActivity", "Failed to initialize HERE SDK: ${e.message}")
             throw RuntimeException("HERE SDK initialization failed", e)
@@ -171,7 +323,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         intent?.let {
             handlePayPalReturn(it)
-            setIntent(it)
+            setIntent(intent)
         }
     }
 

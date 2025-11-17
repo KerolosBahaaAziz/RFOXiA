@@ -38,9 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -76,8 +78,8 @@ fun LoginScreen(
             painter = painterResource(id = R.drawable.logo_image),
             contentDescription = "Logo",
             modifier = Modifier
-                .padding(bottom = 16.dp)
-
+                .padding(bottom = 8.dp)
+            
         )
         Text(
             text = "Login Page",
@@ -214,4 +216,17 @@ fun LoginScreen(
     }
     }
 
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun LoginScreenPreview() {
+    val context = LocalContext.current
+
+    // Mock Firebase Auth for preview
+    LoginScreen(
+        auth = FirebaseAuth.getInstance(),
+        navigateToSignUp = {},
+        navigateToMainScreen = {}
+    )
 }

@@ -122,7 +122,8 @@ fun Navigation(
             null && currentRoute != Screen.Splash.route &&
             currentRoute != chatBaseRoute && currentRoute != Screen.Login.route &&
             currentRoute != Screen.SignUp.route &&
-            currentRoute != Screen.TasksList.route
+            currentRoute != Screen.TasksList.route &&
+            currentRoute != Screen.Intro.route
 
     val gradientColors = listOf(
         Color(0xFF233992),

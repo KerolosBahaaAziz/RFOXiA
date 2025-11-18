@@ -27,6 +27,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.multinav.model.paypal.PayPalPaymentManager
 import com.example.multinav.model.paypal.PaymentState
 import com.example.multinav.payment.PayPalApiService
@@ -51,6 +54,22 @@ fun SettingsScreen(
     val paypalService = remember { PayPalApiService() }
 
     val paymentState by PayPalPaymentManager.paymentState.collectAsState()
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Check payment status when screen resumes
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshUserData()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
 
     LaunchedEffect(paymentState) {

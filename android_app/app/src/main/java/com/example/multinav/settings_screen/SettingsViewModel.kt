@@ -31,6 +31,7 @@ class SettingsViewModel(
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     init {
+        migrateUserData()  // Add this
         ensureUserInDatabase()
         loadUserData()
     }
@@ -131,20 +132,50 @@ class SettingsViewModel(
         auth.signOut()
     }
 
+    // SettingsViewModel.kt
+    fun refreshUserData() {
+        loadUserData()
+    }
+
+    // Add this to SettingsViewModel.kt
+    fun migrateUserData() {
+        val user = auth.currentUser ?: return
+        val uid = user.uid
+        val userRef = databaseRef.child("UsersDB").child(uid)
+
+        userRef.get().addOnSuccessListener { snapshot ->
+            if (snapshot.exists()) {
+                val isPremium = snapshot.child("isPremium").getValue(Boolean::class.java)
+                val paid = snapshot.child("paid").getValue(Boolean::class.java)
+
+                when {
+                    // Has isPremium but not paid
+                    isPremium != null && paid == null -> {
+                        userRef.child("paid").setValue(isPremium)
+                        userRef.child("isPremium").removeValue()
+                    }
+                    // Has both (shouldn't happen, but just in case)
+                    isPremium != null && paid != null -> {
+                        userRef.child("isPremium").removeValue()
+                    }
+                }
+            }
+        }
+    }
+
     /**
      * Small helper to mark user as paid (subscribe). In a real app you would use a payment
      * flow and only set paid=true after verifying the transaction on your backend.
      */
     fun markPaidLocally() {
         val user = auth.currentUser ?: return
-        val emailKey = user.email?.replace(".", "-") ?: return
-        databaseRef.child("UsersDB").child(emailKey).child("paid").setValue(true)
+        val uid = user.uid  // ✅ Changed from email to uid
+
+        databaseRef.child("UsersDB").child(uid).child("paid").setValue(true)  // ✅ Fixed
             .addOnSuccessListener {
-                // update local state
                 _uiState.value = _uiState.value.copy(isPremium = true)
             }
             .addOnFailureListener {
-                // optionally update error
                 _uiState.value = _uiState.value.copy(error = it.message)
             }
     }

@@ -119,11 +119,11 @@ class SignUpViewModel(
                 "firstName" to firstName,
                 "lastName" to lastName,
                 "email" to (user.email ?: email),
-                "isPremium" to false
+                "paid" to false  // ✅ Changed from "isPremium" to "paid"
             )
             database.reference
                 .child("UsersDB")
-                .child(user.uid) // ✅ Use UID instead of email key
+                .child(user.uid)
                 .setValue(userData)
                 .await()
         } catch (e: Exception) {

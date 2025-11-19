@@ -390,7 +390,7 @@ fun ActionsAndDelaysScreen(
                     },
                     enabled = selectedAction != null
                 ) {
-                    Text("Add Task")
+                    Text("Save Task")
                 }
                 Button(
                     onClick = {

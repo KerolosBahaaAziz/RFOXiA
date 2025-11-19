@@ -81,7 +81,7 @@ sealed class Screen(
     }
 
     data object JoyStick :
-        Screen("joystick/{deviceAddress}", label = "Connect", icon = R.drawable.ic_joystick) {
+        Screen("joystick/{deviceAddress}", label = "Control", icon = R.drawable.ic_joystick) {
         fun createRoute(deviceAddress: String) = "joystick/$deviceAddress"
     }
     data object Settings : Screen("settings")

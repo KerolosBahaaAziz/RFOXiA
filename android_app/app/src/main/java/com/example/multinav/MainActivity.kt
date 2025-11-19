@@ -146,6 +146,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    //  Check if intro has been shown
+    fun hasSeenIntro(): Boolean {
+        return prefs.getBoolean("intro_seen", false)
+    }
+
+    //  Mark intro as seen
+    fun markIntroAsSeen() {
+        prefs.edit().putBoolean("intro_seen", true).apply()
+        Log.i("Intro", "Intro marked as seen")
+    }
+
     /**
      * Request permissions IMMEDIATELY on app start
      * This runs in onCreate() before UI is shown

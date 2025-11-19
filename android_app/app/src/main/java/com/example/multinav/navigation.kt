@@ -281,22 +281,43 @@ fun Navigation(
             modifier = Modifier.padding(innerPadding) .fillMaxSize()
         ) {
             composable(Screen.Splash.route) {
+                val mainActivity = context as? MainActivity
+
                 SplashScreen()
                 LaunchedEffect(Unit) {
                     delay(2000L) // Splash duration
 
-                    // Navigate to Intro instead of Login/DeviceList
-                    navController.navigate(Screen.Intro.route) {
+                    // ✅ CHECK IF INTRO HAS BEEN SEEN
+                    val hasSeenIntro = mainActivity?.hasSeenIntro() ?: false
+
+                    val nextRoute = if (!hasSeenIntro) {
+                        // First install - show intro
+                        Screen.Intro.route
+                    } else {
+                        // Intro already seen - go to login or main screen
+                        if (auth.currentUser?.isEmailVerified == true) {
+                            Screen.DeviceList.route
+                        } else {
+                            Screen.Login.route
+                        }
+                    }
+
+                    navController.navigate(nextRoute) {
                         popUpTo(Screen.Splash.route) { inclusive = true }
                         launchSingleTop = true
                     }
                 }
             }
 
-            // ADD THIS: Intro Screen
+            // Intro Screen - Mark as seen when skipped
             composable(Screen.Intro.route) {
+                val mainActivity = context as? MainActivity
+
                 IntroScreen(
                     onSkip = {
+                        // ✅ MARK INTRO AS SEEN
+                        mainActivity?.markIntroAsSeen()
+
                         // Determine where to go after skip
                         val nextRoute = if (auth.currentUser?.isEmailVerified == true) {
                             Screen.DeviceList.route

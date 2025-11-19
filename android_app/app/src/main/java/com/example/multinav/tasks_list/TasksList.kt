@@ -178,7 +178,7 @@ fun TaskSListScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
+                    .padding(bottom = 24.dp),
                 contentAlignment = Alignment.BottomEnd
             ) {
                 FloatingActionButton(

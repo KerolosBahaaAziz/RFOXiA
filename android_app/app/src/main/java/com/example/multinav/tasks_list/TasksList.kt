@@ -2,6 +2,7 @@ package com.example.multinav.tasks_list
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -104,14 +105,17 @@ fun TaskSListScreen(
 
             // List of Actions
             if (tasks.isEmpty()) {
-                Text(
-                    text = "No tasks available",
-                    color = Color.White,
+                Box(
                     modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .weight(1f)
-                )
-
+                        .fillMaxSize()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No tasks has been added yet.",
+                        color = Color.White
+                    )
+                }
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f)
@@ -175,7 +179,7 @@ fun TaskSListScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 16.dp),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.BottomEnd
             ) {
                 FloatingActionButton(
                     onClick = {
